@@ -1,6 +1,6 @@
 // Sube VERSION cada vez que cambie cualquier archivo de la app; si no, los
 // dispositivos donde ya está instalada seguirán usando la copia anterior.
-const VERSION = 4;
+const VERSION = 5;
 const PREFIJO = 'gastos-pwa-';
 const CACHE = `${PREFIJO}v${VERSION}`;
 const ARCHIVOS = [
@@ -20,6 +20,7 @@ const ARCHIVOS = [
   'lectores/indice.js',
   'lectores/archivo-pdf.js',
   'lectores/bbva.js',
+  'lectores/didi.js',
   'lib/pdfjs/pdf.min.js',
   'lib/pdfjs/pdf.worker.min.js',
   'manifest.json',

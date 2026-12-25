@@ -10,16 +10,17 @@
 //     controles: [{ nombre, esperado, leido }] sumas del estado contra lo leído
 //     avisos: [texto]
 import bbva from './bbva.js';
+import didi from './didi.js';
 
-const LECTORES = [bbva];
+const LECTORES = [bbva, didi];
 
 /** Bancos que se ofrecen al registrar una cuenta. */
-export const BANCOS = [...new Set([...LECTORES.map((l) => l.banco), 'Nu', 'DiDi', 'Otro'])];
+export const BANCOS = [...new Set(['BBVA', 'Nu', 'DiDi', ...LECTORES.map((l) => l.banco), 'Otro'])];
 
 export function interpretar(documento) {
   const lector = LECTORES.find((l) => l.reconoce(documento));
   if (!lector) {
-    const bancos = [...new Set(LECTORES.map((l) => l.banco))].join(', ');
+    const bancos = [...new Set(LECTORES.map((l) => l.banco))].join(' y ');
     throw new Error(`No reconocemos este estado de cuenta. Por ahora se pueden leer los de tarjeta de crédito ${bancos}.`);
   }
   return lector.leer(documento);

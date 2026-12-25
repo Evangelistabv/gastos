@@ -71,7 +71,7 @@ const PALABRAS = {
     c a, uniqlo, forever 21, old navy, american eagle, aeropostale, hollister, calvin klein, tommy hilfiger,
     lacoste, levis, levi s, mens fashion, men s fashion, shasa, victorias secret, victoria s secret, suburbia,
     cuidado con el perro, shein, nike, adidas, puma, reebok, under armour, new balance, converse, vans,
-    skechers, flexi, price shoes, innovasport, dportenis, deportes marti, decathlon`,
+    skechers, flexi, price shoes, innovasport, innova sport, dportenis, deportes marti, decathlon`,
   'Educación': `colegio, escuela, universidad, instituto, preparatoria, secundaria, kinder, jardin de ninos,
     guarderia, academia, colegiatura, colegiaturas, curso, cursos, diplomado, capacitacion, unam,
     tec de monterrey, papeleria, papelerias, libreria, librerias, libros, copias, fotocopias, gandhi, porrua,
