@@ -1,0 +1,207 @@
+:root {
+  color-scheme: light dark;
+  --fondo: #f3f6f4;
+  --tarjeta: #ffffff;
+  --texto: #17211d;
+  --tenue: #52605a;
+  --borde: #7d8b85;
+  --linea: #dbe3df;
+  --verde: #0f6b4f;
+  --sobre-verde: #ffffff;
+  --rojo: #b3261e;
+  --alerta-fondo: #fff0c7;
+  --alerta-texto: #5c3d00;
+  --exceso-fondo: #fde0dd;
+  --exceso-texto: #7d1510;
+  --ambar: #b26a00;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fondo: #101614;
+    --tarjeta: #1a2320;
+    --texto: #e8efec;
+    --tenue: #a9b8b1;
+    --borde: #7f8f88;
+    --linea: #2f3b37;
+    --verde: #6fd3ae;
+    --sobre-verde: #06281d;
+    --rojo: #ffb4ab;
+    --alerta-fondo: #4a3500;
+    --alerta-texto: #ffe3a3;
+    --exceso-fondo: #5c1512;
+    --exceso-texto: #ffdad6;
+    --ambar: #f0b04a;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--fondo);
+  color: var(--texto);
+  font: 1rem/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-text-size-adjust: 100%;
+  overflow-wrap: anywhere;
+}
+header, main {
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 0 max(1rem, env(safe-area-inset-right)) 0 max(1rem, env(safe-area-inset-left));
+}
+header { padding-top: max(1rem, env(safe-area-inset-top)); text-align: center; }
+/* Deja libre el alto de la barra fija de "Agregar gasto". */
+main { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
+
+h1 { margin: 0; font-size: 1.1rem; }
+h2 { margin: 0 0 .5rem; font-size: 1.1rem; }
+h3 { margin: 1rem 0 .25rem; font-size: .9rem; color: var(--tenue); font-weight: 600; }
+p { margin: .5rem 0; }
+ul { list-style: none; margin: 0; padding: 0; }
+.tenue { color: var(--tenue); font-size: .9rem; }
+
+.meses { display: flex; align-items: center; justify-content: space-between; }
+.meses h2 { margin: 0; font-size: 1.25rem; }
+
+.tarjeta {
+  background: var(--tarjeta);
+  border-radius: 1rem;
+  padding: 1rem;
+  margin: .75rem 0;
+}
+.tarjeta > :first-child { margin-top: 0; }
+.total { font-size: 2.25rem; font-weight: 700; line-height: 1.15; margin: .25rem 0 .75rem; }
+
+.barra { height: .5rem; border-radius: 1rem; background: var(--linea); overflow: hidden; }
+.barra > div { height: 100%; background: var(--verde); }
+.barra.alerta > div { background: var(--ambar); }
+.barra.excedido > div { background: var(--rojo); }
+
+.aviso { padding: .75rem; border-radius: .75rem; font-weight: 600; }
+.aviso:empty { display: none; }
+.aviso.alerta { background: var(--alerta-fondo); color: var(--alerta-texto); }
+.aviso.excedido { background: var(--exceso-fondo); color: var(--exceso-texto); }
+
+#categorias li, #bancos li { padding: .5rem 0; }
+#bancos .fila { margin: 0; }
+.fila { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: .25rem; }
+.fila > :last-child, .gasto > :last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.gasto {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  padding: .6rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--linea);
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font-weight: 400;
+  text-align: left;
+}
+.gasto > :first-child { min-width: 0; }
+.gasto .nombre { display: block; font-weight: 600; }
+.gasto .nota { display: block; white-space: pre-wrap; }
+
+button, input, select, textarea { font: inherit; min-height: 2.75rem; }
+button {
+  padding: .6rem 1rem;
+  border: 1px solid transparent;
+  border-radius: .75rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:disabled { opacity: .6; }
+.primario { background: var(--verde); color: var(--sobre-verde); }
+.secundario { background: none; color: var(--verde); border-color: currentColor; }
+.peligro { background: none; color: var(--rojo); border-color: currentColor; }
+.ancho { width: 100%; }
+.enlace { background: none; color: var(--verde); text-decoration: underline; }
+.redondo { width: 2.75rem; padding: 0; background: none; color: var(--verde); font-size: 1.75rem; line-height: 1; }
+:focus-visible { outline: 3px solid var(--verde); outline-offset: 2px; }
+
+.acciones { display: flex; gap: .75rem; margin-top: 1rem; }
+.acciones > * { flex: 1; }
+form > .peligro { width: 100%; margin-top: .75rem; }
+
+.pie {
+  position: fixed;
+  inset: auto 0 0;
+  padding: .75rem 1rem calc(.75rem + env(safe-area-inset-bottom));
+  background: var(--tarjeta);
+  border-top: 1px solid var(--linea);
+  text-align: center;
+}
+.pie button { width: 100%; max-width: 32rem; }
+
+label { display: block; margin: .75rem 0 .25rem; font-weight: 600; }
+/* 1rem = 16px: evita que iOS haga zoom al enfocar un campo. */
+input, select, textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: .6rem .75rem;
+  border: 1px solid var(--borde);
+  border-radius: .75rem;
+  background: var(--tarjeta);
+  color: var(--texto);
+}
+input[type="date"] { -webkit-appearance: none; appearance: none; }
+textarea { resize: vertical; }
+#monto, #presupuesto { font-size: 1.5rem; }
+.error { color: var(--rojo); font-weight: 600; }
+.error:empty { display: none; }
+#resultado ul, .aviso ul { list-style: disc; padding-left: 1.25rem; }
+
+dialog {
+  width: min(32rem, calc(100% - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  overflow: auto;
+  padding: 1.25rem;
+  border: 0;
+  border-radius: 1rem;
+  background: var(--tarjeta);
+  color: var(--texto);
+}
+dialog::backdrop { background: rgb(0 0 0 / .55); }
+
+/* ---------- Movimientos de estados de cuenta ---------- */
+#cuentas { margin-bottom: .75rem; }
+/* Lo que no cuenta como gasto: borde punteado, monto atenuado y etiqueta escrita. */
+.no-cuenta { border-left: 3px dashed var(--borde); padding-left: .6rem; }
+.no-cuenta > :last-child, .no-cuenta .monto { color: var(--tenue); font-weight: 400; }
+.etiqueta { display: block; margin: .15rem 0 0; color: var(--tenue); font-size: .85rem; font-weight: 600; }
+.etiqueta:empty { display: none; }
+
+#vista-lista { margin-top: 1rem; border-top: 1px solid var(--linea); }
+.movimiento { padding: .6rem 0; border-bottom: 1px solid var(--linea); }
+.movimiento.no-cuenta { padding-left: .6rem; }
+.movimiento.excluido .nombre { text-decoration: line-through; }
+.casilla { display: flex; align-items: center; gap: .75rem; min-height: 2.75rem; margin: 0; font-weight: 400; }
+.casilla input { flex: none; width: 1.5rem; height: 1.5rem; min-height: 0; margin: 0; accent-color: var(--verde); }
+.casilla > :nth-child(2) { flex: 1; min-width: 0; }
+.casilla .nombre, .casilla .tenue { display: block; }
+.monto, .nombre { font-weight: 600; }
+.monto { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nota-fila { margin: .25rem 0; padding: .5rem .6rem; border-radius: .5rem; background: var(--alerta-fondo); color: var(--alerta-texto); font-size: .9rem; }
+.campos { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-top: .25rem; }
+.campos select { padding: .5rem; }
+summary { min-height: 2.75rem; padding: .7rem 0; font-weight: 600; cursor: pointer; }
+/* Totales y botones siempre a la vista mientras se revisa la lista. */
+.vista-pie {
+  position: sticky;
+  bottom: -1.25rem;
+  margin: 0 -1.25rem -1.25rem;
+  padding: .5rem 1.25rem 1.25rem;
+  border-top: 1px solid var(--linea);
+  background: var(--tarjeta);
+}
+.vista-pie .fila { font-size: 1.1rem; margin: .25rem 0; }
+.vista-pie .tenue { margin: .25rem 0; }
+.vista-pie .acciones { margin-top: .5rem; }
+#vista-titulo:focus { outline: none; }

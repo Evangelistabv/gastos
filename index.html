@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Mis gastos</title>
+  <meta name="description" content="Registra tus gastos y cuida tu presupuesto, sin conexión.">
+  <meta name="theme-color" content="#0f6b4f">
+  <meta name="apple-mobile-web-app-title" content="Gastos">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="iconos/icono-192.png">
+  <link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
+  <link rel="stylesheet" href="estilos.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Mis gastos</h1>
+    <nav class="meses" aria-label="Cambiar de mes">
+      <button type="button" id="mes-anterior" class="redondo" aria-label="Mes anterior">‹</button>
+      <h2 id="mes-nombre" aria-live="polite"></h2>
+      <button type="button" id="mes-siguiente" class="redondo" aria-label="Mes siguiente">›</button>
+    </nav>
+    <button type="button" id="mes-actual" class="enlace" hidden>Ir al mes actual</button>
+  </header>
+
+  <main>
+    <section class="tarjeta" aria-label="Resumen del mes">
+      <p class="tenue">Total del mes (MXN)</p>
+      <p id="total" class="total">$0.00</p>
+      <div id="barra" class="barra" aria-hidden="true" hidden><div></div></div>
+      <p id="presupuesto-texto"></p>
+      <p id="aviso" class="aviso" role="status"></p>
+      <button type="button" id="editar-presupuesto" class="secundario"></button>
+    </section>
+
+    <section class="tarjeta" id="seccion-categorias" aria-labelledby="t-categorias">
+      <h2 id="t-categorias">Por categoría</h2>
+      <ul id="categorias"></ul>
+    </section>
+
+    <section class="tarjeta" id="seccion-bancos" aria-labelledby="t-bancos" hidden>
+      <h2 id="t-bancos">Por banco</h2>
+      <ul id="bancos"></ul>
+    </section>
+
+    <section class="tarjeta" aria-labelledby="t-gastos">
+      <h2 id="t-gastos">Gastos y movimientos</h2>
+      <p id="vacio" class="tenue" hidden>No hay gastos en este mes.</p>
+      <div id="lista"></div>
+    </section>
+
+    <section class="tarjeta" aria-labelledby="t-cuentas">
+      <h2 id="t-cuentas">Estados de cuenta</h2>
+      <p class="tenue">Sube el PDF de tu tarjeta de crédito BBVA. Se lee en este dispositivo y no se envía a ningún lado.</p>
+      <button type="button" id="importar-estado" class="primario ancho">Importar estado de cuenta</button>
+      <input type="file" id="archivo-estado" hidden aria-label="Estado de cuenta en PDF" accept=".pdf,application/pdf">
+      <div id="estado-resultado" role="status"></div>
+      <h3>Mis cuentas y tarjetas</h3>
+      <p id="sin-cuentas" class="tenue">Aún no registras ninguna. También se agregan al importar.</p>
+      <ul id="cuentas"></ul>
+      <button type="button" id="agregar-cuenta" class="secundario ancho">Agregar cuenta</button>
+    </section>
+
+    <section class="tarjeta" aria-labelledby="t-datos">
+      <h2 id="t-datos">Mis datos</h2>
+      <p class="tenue">Tus gastos se guardan solo en este dispositivo. Exporta un CSV de vez en cuando como respaldo.</p>
+      <div class="acciones">
+        <button type="button" id="exportar" class="secundario">Exportar CSV</button>
+        <button type="button" id="importar" class="secundario">Importar CSV</button>
+      </div>
+      <input type="file" id="archivo" hidden aria-label="Archivo CSV"
+        accept=".csv,text/csv,text/comma-separated-values,application/vnd.ms-excel,text/plain">
+      <div id="resultado" role="status"></div>
+    </section>
+  </main>
+
+  <div class="pie">
+    <button type="button" id="agregar" class="primario">+ Agregar gasto</button>
+  </div>
+
+  <dialog id="dlg-gasto" aria-labelledby="gasto-titulo">
+    <form id="form-gasto" novalidate autocomplete="off">
+      <h2 id="gasto-titulo">Nuevo gasto</h2>
+      <p id="gasto-banco" class="tenue" hidden></p>
+      <label for="monto">Monto (MXN)</label>
+      <input id="monto" type="text" inputmode="decimal" placeholder="0.00" aria-describedby="gasto-error">
+      <label for="categoria">Categoría</label>
+      <select id="categoria" aria-describedby="regla-ayuda"></select>
+      <p id="regla-ayuda" class="tenue" hidden>Si la cambias, se recordará para este comercio en los próximos estados de cuenta.</p>
+      <div id="campo-marca" hidden>
+        <label for="marca">¿Cuenta como gasto?</label>
+        <select id="marca"></select>
+      </div>
+      <label for="fecha">Fecha</label>
+      <input id="fecha" type="date" min="1900-01-01" max="9999-12-31">
+      <label for="nota">Nota (opcional)</label>
+      <textarea id="nota" rows="2" maxlength="500"></textarea>
+      <p id="gasto-error" class="error" role="alert"></p>
+      <div class="acciones">
+        <button type="button" class="secundario" data-cerrar>Cancelar</button>
+        <button type="submit" class="primario">Guardar</button>
+      </div>
+      <button type="button" id="borrar" class="peligro" hidden>Borrar gasto</button>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-borrar" role="alertdialog" aria-labelledby="borrar-titulo" aria-describedby="borrar-detalle">
+    <h2 id="borrar-titulo">¿Borrar este gasto?</h2>
+    <p id="borrar-detalle"></p>
+    <p class="tenue">No se puede deshacer.</p>
+    <div class="acciones">
+      <button type="button" class="secundario" data-cerrar autofocus>Cancelar</button>
+      <button type="button" id="confirmar-borrar" class="peligro">Sí, borrar</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-presupuesto" aria-labelledby="presupuesto-titulo">
+    <form id="form-presupuesto" novalidate autocomplete="off">
+      <h2 id="presupuesto-titulo">Presupuesto mensual</h2>
+      <label for="presupuesto">Monto (MXN)</label>
+      <input id="presupuesto" type="text" inputmode="decimal" placeholder="0.00" aria-describedby="presupuesto-ayuda presupuesto-error">
+      <p id="presupuesto-ayuda" class="tenue">Se usa el mismo para todos los meses. Te avisamos al llegar al 80%.</p>
+      <p id="presupuesto-error" class="error" role="alert"></p>
+      <div class="acciones">
+        <button type="button" class="secundario" data-cerrar>Cancelar</button>
+        <button type="submit" class="primario">Guardar</button>
+      </div>
+      <button type="button" id="quitar-presupuesto" class="peligro" hidden>Quitar presupuesto</button>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-cuenta" aria-labelledby="cuenta-titulo">
+    <form id="form-cuenta" novalidate autocomplete="off">
+      <h2 id="cuenta-titulo">Nueva cuenta</h2>
+      <label for="cuenta-banco">Banco</label>
+      <select id="cuenta-banco"></select>
+      <label for="cuenta-nombre">Nombre</label>
+      <input id="cuenta-nombre" type="text" maxlength="40" placeholder="Ej. Tarjeta azul" aria-describedby="cuenta-error">
+      <label for="cuenta-tipo">Tipo</label>
+      <select id="cuenta-tipo"></select>
+      <label for="cuenta-digitos">Últimos 4 dígitos (opcional)</label>
+      <input id="cuenta-digitos" type="text" inputmode="numeric" maxlength="4" aria-describedby="cuenta-ayuda">
+      <p id="cuenta-ayuda" class="tenue">Solo los últimos 4; nunca escribas el número completo.</p>
+      <p id="cuenta-error" class="error" role="alert"></p>
+      <div class="acciones">
+        <button type="button" class="secundario" data-cerrar>Cancelar</button>
+        <button type="submit" class="primario">Guardar</button>
+      </div>
+      <button type="button" id="borrar-cuenta" class="peligro" hidden>Borrar cuenta</button>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-vista" aria-labelledby="vista-titulo">
+    <form id="form-vista" novalidate autocomplete="off">
+      <h2 id="vista-titulo" tabindex="-1" autofocus>Revisa antes de guardar</h2>
+      <p id="vista-detectada" class="tenue"></p>
+      <div id="vista-alerta" role="alert" hidden></div>
+      <p id="vista-cuadra" class="tenue"></p>
+      <label for="vista-cuenta">Guardar en</label>
+      <select id="vista-cuenta"></select>
+      <div id="vista-nueva">
+        <label for="vista-nombre">Nombre de la cuenta</label>
+        <input id="vista-nombre" type="text" maxlength="40" aria-describedby="vista-error">
+      </div>
+      <ul id="vista-lista"></ul>
+      <details id="vista-guardados" hidden>
+        <summary id="vista-guardados-titulo"></summary>
+        <ul id="vista-guardados-lista"></ul>
+      </details>
+      <div class="vista-pie">
+        <p class="fila"><span>Se sumará a tus gastos</span> <strong id="vista-gasto"></strong></p>
+        <p id="vista-conteo" class="tenue"></p>
+        <p id="vista-error" class="error" role="alert"></p>
+        <div class="acciones">
+          <button type="button" id="vista-cancelar" class="secundario">Cancelar</button>
+          <button type="submit" id="vista-guardar" class="primario">Guardar</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <noscript>Esta aplicación necesita JavaScript.</noscript>
+</body>
+</html>

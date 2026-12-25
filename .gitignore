@@ -1,0 +1,14 @@
+# Nunca subir estados de cuenta ni datos personales.
+*.[pP][dD][fF]
+*.[xX][lL][sS]
+*.[xX][lL][sS][xXmMbB]
+*.[cC][sS][vV]
+*.[tT][sS][vV]
+*.[oO][fF][xX]
+*.[qQ][iI][fF]
+*.[oO][dD][sS]
+*.[zZ][iI][pP]
+
+# Configuración local
+.claude/settings.local.json
+.env
