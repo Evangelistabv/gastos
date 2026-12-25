@@ -1,11 +1,13 @@
 // Interfaz. El texto del usuario o del CSV siempre se inserta con textContent.
 import * as L from './logica.js';
 import * as db from './db.js';
-import { $, conBoton, crear, llenarConceptos, llenarSelect } from './ui.js';
+import { $, conBoton, crear, descargar, llenarConceptos, llenarSelect } from './ui.js';
 import { comercio } from './reglas.js';
+import { iniciarRespaldo, pintarRespaldo } from './respaldar.js';
 import { BANCOS } from './lectores/indice.js';
 import { iniciarGrafica, pintarGrafica } from './grafica.js';
 import { MARCAS, iniciarImportacion } from './importar.js';
+import { iniciarPaginas } from './paginas.js';
 import { iniciarPendientes, pintarAvisoPendientes } from './pendientes.js';
 
 let mes = L.mesDe(L.fechaLocal());
@@ -20,8 +22,8 @@ let turno = 0;
 
 async function pintar() {
   const miTurno = ++turno;
-  const [todos, guardado, registradas] = await Promise.all([
-    db.todosLosGastos(), db.leerPresupuesto(), db.leerCuentas(),
+  const [todos, guardado, registradas, respaldo] = await Promise.all([
+    db.todosLosGastos(), db.leerPresupuesto(), db.leerCuentas(), db.leerEstadoRespaldo(),
   ]);
   if (miTurno !== turno) return; // ya se pidió otro mes
   presupuesto = guardado ?? null;
@@ -34,6 +36,7 @@ async function pintar() {
   $('total').textContent = L.formatearMXN(total);
   pintarPresupuesto(total);
 
+  pintarRespaldo(respaldo, Boolean(todos.length || cuentas.length || presupuesto));
   pintarAvisoPendientes(todos);
   pintarGrafica(todos, mes, presupuesto);
   pintarCategorias(gastos);
@@ -88,6 +91,14 @@ function pintarCategorias(gastos) {
     }
     return li;
   }));
+}
+
+/** Abre el desglose de una categoría y lleva a él. */
+function verGastos(categoria) {
+  if (categoria !== categoriaAbierta) botonCategoria(categoria).click();
+  const boton = botonCategoria(categoria);
+  boton.scrollIntoView({ block: 'start' });
+  boton.focus({ preventScroll: true });
 }
 
 function crearDesglose(gastos, centavos) {
@@ -397,7 +408,9 @@ $('borrar-cuenta').addEventListener('click', (ev) => {
 
 iniciarImportacion((nuevo) => cambiarMes(nuevo));
 iniciarPendientes(() => cambiarMes(mes), mostrarFallo);
-iniciarGrafica((nuevo) => cambiarMes(nuevo));
+iniciarRespaldo(() => cambiarMes(mes), mostrarResultado, mostrarFallo);
+iniciarPaginas();
+iniciarGrafica((nuevo) => cambiarMes(nuevo), verGastos);
 
 // ---------- CSV ----------
 
@@ -420,14 +433,7 @@ $('exportar').addEventListener('click', async () => {
     if (navigator.standalone && navigator.canShare?.({ files: [archivo] })) {
       await navigator.share({ files: [archivo] });
     } else {
-      const url = URL.createObjectURL(archivo);
-      const a = crear('a');
-      a.href = url;
-      a.download = nombre;
-      document.body.append(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      descargar(archivo);
     }
     mostrarResultado(`Se exportaron ${gastos.length} registros. El presupuesto y los conceptos aprendidos no van en el archivo.`);
   } catch (e) {
@@ -485,7 +491,7 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) cambiarMes(mes);
 });
 
-cambiarMes(mes);
+db.prepararRespaldo().catch(mostrarFallo).then(() => cambiarMes(mes));
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch((e) => console.error('Service worker:', e));

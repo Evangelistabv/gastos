@@ -28,6 +28,17 @@ export function llenarConceptos(select, actual) {
   select.options[0].disabled = true;
 }
 
+export function descargar(archivo) {
+  const url = URL.createObjectURL(archivo);
+  const a = crear('a');
+  a.href = url;
+  a.download = archivo.name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
 /** Bloquea el botón mientras se guarda y muestra cualquier error en `salida`. */
 export async function conBoton(boton, salida, accion) {
   boton.disabled = true;

@@ -144,6 +144,7 @@ button:disabled { opacity: .6; }
 
 .acciones { display: flex; gap: .75rem; margin-top: 1rem; }
 .acciones > * { flex: 1; }
+.apiladas { flex-direction: column; }
 form > .peligro { width: 100%; margin-top: .75rem; }
 
 .pie {
@@ -191,7 +192,30 @@ dialog::backdrop { background: rgb(0 0 0 / .55); }
 .selector { display: flex; gap: .25rem; padding: .25rem; border-radius: 1rem; background: var(--fondo); }
 .selector button { flex: 1; background: none; color: var(--tenue); }
 .selector [aria-pressed="true"] { border-color: var(--verde); background: var(--tarjeta); color: var(--texto); }
-.grafica { height: 200px; margin-top: .75rem; }
+/* Dos páginas que se deslizan de lado. El margen negativo deja lugar al contorno de foco. */
+.graficas { position: relative; }
+.paginas {
+  display: flex;
+  margin: 0 -1rem;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.paginas::-webkit-scrollbar { display: none; }
+.paginas > div { flex: 0 0 100%; min-width: 0; padding: 0 1rem .25rem; scroll-snap-align: start; scroll-snap-stop: always; }
+.paginas h2 { padding-right: 5rem; } /* lugar para los puntos */
+@media (prefers-reduced-motion: no-preference) { .paginas { scroll-behavior: smooth; } }
+.puntos { position: absolute; z-index: 1; top: .35rem; right: .35rem; display: flex; }
+.puntos button { display: grid; place-items: center; width: 2.75rem; padding: 0; background: none; }
+.puntos button::before { content: ""; width: .6rem; height: .6rem; border-radius: 1rem; background: var(--borde); }
+.puntos [aria-pressed="true"]::before { width: 1.5rem; background: var(--verde); }
+.reparto-pie { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3rem; }
+.reparto-pie p { margin: 0; }
+.reparto-pie strong { display: block; }
+.reparto-pie button { flex: none; }
+.categoria { scroll-margin-top: 1rem; }
+.grafica { margin-top: .75rem; }
 .grafica svg { display: block; }
 .grafica text { fill: var(--tenue); font-size: 12px; font-variant-numeric: tabular-nums; }
 .grafica line { stroke: var(--linea); stroke-width: 1; }
@@ -211,6 +235,13 @@ table { width: 100%; border-collapse: collapse; }
 caption { text-align: left; }
 th, td { padding: .4rem 0; border-bottom: 1px solid var(--linea); font-weight: 400; text-align: left; }
 td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.aviso-respaldo { border: 1px solid var(--ambar); }
+.aviso-respaldo p:first-child { font-weight: 600; }
+.ancho + .ancho { margin-top: .75rem; }
+.puntos-lista { list-style: disc; padding-left: 1.25rem; }
+fieldset { min-width: 0; margin: .75rem 0; padding: 0; border: 0; }
+legend { padding: 0; font-weight: 600; }
 
 .pendientes { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border: 1px solid var(--ambar); }
 .pendientes p { margin: 0; font-weight: 600; }
@@ -255,4 +286,4 @@ summary { min-height: 2.75rem; padding: .7rem 0; font-weight: 600; cursor: point
 .vista-pie .fila { font-size: 1.1rem; margin: .25rem 0; }
 .vista-pie .tenue { margin: .25rem 0; }
 .vista-pie .acciones { margin-top: .5rem; }
-#vista-titulo:focus, #clasificar-titulo:focus { outline: none; }
+h2:focus { outline: none; }

@@ -35,24 +35,54 @@
       <button type="button" id="editar-presupuesto" class="secundario"></button>
     </section>
 
+    <section class="tarjeta aviso-respaldo" id="seccion-respaldo" aria-labelledby="respaldo-aviso" hidden>
+      <p id="respaldo-aviso"></p>
+      <p class="tenue">Hay cambios que solo están en este dispositivo.</p>
+      <div class="acciones">
+        <button type="button" id="respaldo-despues" class="secundario">Más tarde</button>
+        <button type="button" id="respaldo-ahora" class="primario">Respaldar</button>
+      </div>
+    </section>
+
     <section class="tarjeta pendientes" id="seccion-pendientes" aria-labelledby="pendientes-texto" hidden>
       <p id="pendientes-texto"></p>
       <button type="button" id="clasificar" class="primario">Clasificar</button>
     </section>
 
-    <section class="tarjeta" aria-labelledby="t-evolucion">
-      <h2 id="t-evolucion">Evolución</h2>
-      <div class="selector" role="group" aria-label="Ver la gráfica">
-        <button type="button" id="evolucion-meses" aria-pressed="true">Por mes</button>
-        <button type="button" id="evolucion-dias" aria-pressed="false">Por día</button>
+    <section class="tarjeta graficas" aria-label="Gráficas">
+      <div id="puntos" class="puntos" role="group" aria-label="Cambiar de gráfica">
+        <button type="button" aria-label="Evolución" aria-pressed="true"></button>
+        <button type="button" aria-label="Gastos por categoría" aria-pressed="false"></button>
       </div>
-      <p id="evolucion-vacia" class="tenue" hidden></p>
-      <div id="evolucion-grafica" class="grafica" hidden></div>
-      <p id="evolucion-lectura" class="lectura" hidden></p>
-      <details id="evolucion-detalle" hidden>
-        <summary>Ver como tabla</summary>
-        <table id="evolucion-tabla"></table>
-      </details>
+      <div id="paginas" class="paginas" tabindex="-1">
+        <div role="group" aria-labelledby="t-evolucion">
+          <h2 id="t-evolucion">Evolución</h2>
+          <div class="selector" role="group" aria-label="Ver la gráfica">
+            <button type="button" id="evolucion-meses" aria-pressed="true">Por mes</button>
+            <button type="button" id="evolucion-dias" aria-pressed="false">Por día</button>
+          </div>
+          <p id="evolucion-vacia" class="tenue" hidden></p>
+          <div id="evolucion-grafica" class="grafica" hidden></div>
+          <p id="evolucion-lectura" class="lectura" hidden></p>
+          <details id="evolucion-detalle" hidden>
+            <summary>Ver como tabla</summary>
+            <table id="evolucion-tabla"></table>
+          </details>
+        </div>
+        <div role="group" aria-labelledby="t-reparto" inert>
+          <h2 id="t-reparto">Gastos por categoría</h2>
+          <p id="reparto-vacia" class="tenue" hidden></p>
+          <div id="reparto-grafica" class="grafica" hidden></div>
+          <div id="reparto-pie" class="reparto-pie" hidden>
+            <p id="reparto-lectura"></p>
+            <button type="button" id="reparto-ver" class="secundario">Ver gastos</button>
+          </div>
+          <details id="reparto-detalle" hidden>
+            <summary>Ver como tabla</summary>
+            <table id="reparto-tabla"></table>
+          </details>
+        </div>
+      </div>
     </section>
 
     <section class="tarjeta" id="seccion-categorias" aria-labelledby="t-categorias">
@@ -85,7 +115,12 @@
 
     <section class="tarjeta" aria-labelledby="t-datos">
       <h2 id="t-datos">Mis datos</h2>
-      <p class="tenue">Tus gastos se guardan solo en este dispositivo. Exporta un CSV de vez en cuando como respaldo.</p>
+      <p class="tenue">Tus gastos se guardan solo en este dispositivo. El respaldo incluye todo: gastos, cuentas, presupuesto y conceptos aprendidos.</p>
+      <p id="respaldo-estado"></p>
+      <button type="button" id="respaldar" class="primario ancho">Respaldar todo</button>
+      <button type="button" id="restaurar" class="secundario ancho">Restaurar respaldo</button>
+      <input type="file" id="archivo-respaldo" hidden aria-label="Archivo de respaldo" accept=".txt,text/plain">
+      <h3>Gastos en CSV, para Excel</h3>
       <div class="acciones">
         <button type="button" id="exportar" class="secundario">Exportar CSV</button>
         <button type="button" id="importar" class="secundario">Importar CSV</button>
@@ -223,6 +258,41 @@
           <button type="button" id="vista-cancelar" class="secundario">Cancelar</button>
           <button type="submit" id="vista-guardar" class="primario">Guardar</button>
         </div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-respaldo" aria-labelledby="respaldo-titulo">
+    <h2 id="respaldo-titulo" tabindex="-1" autofocus>Respaldar todo</h2>
+    <div id="respaldo-explicacion">
+      <p id="respaldo-contenido"></p>
+      <p>Guárdalo en tu Drive o en otro lugar privado. El archivo <strong>no va cifrado</strong>: quien lo abra puede leer tus gastos.</p>
+    </div>
+    <p id="respaldo-resultado" role="status"></p>
+    <p id="respaldo-error" class="error" role="alert"></p>
+    <div class="acciones apiladas">
+      <button type="button" id="respaldo-compartir" class="primario">Compartir archivo</button>
+      <button type="button" id="respaldo-descargar" class="primario">Descargar archivo</button>
+      <button type="button" id="respaldo-cerrar" class="secundario" data-cerrar>Cancelar</button>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-restaurar" aria-labelledby="restaurar-titulo">
+    <form id="form-restaurar" novalidate>
+      <h2 id="restaurar-titulo" tabindex="-1" autofocus>Restaurar respaldo</h2>
+      <p id="restaurar-fecha" class="tenue"></p>
+      <ul id="restaurar-resumen" class="puntos-lista"></ul>
+      <fieldset id="restaurar-conflictos" hidden>
+        <legend>Cuando algo es distinto en los dos lados</legend>
+        <label class="casilla"><input type="radio" name="conflictos" value="aqui" checked><span>Conservar los de este dispositivo</span></label>
+        <label class="casilla"><input type="radio" name="conflictos" value="respaldo"><span>Usar los del respaldo</span></label>
+      </fieldset>
+      <label class="casilla" id="restaurar-revivir" hidden><input type="checkbox" id="revivir"><span id="revivir-texto"></span></label>
+      <p id="restaurar-nada" class="tenue" hidden>No hay nada que cambiar en este dispositivo.</p>
+      <p id="restaurar-error" class="error" role="alert"></p>
+      <div class="acciones">
+        <button type="button" class="secundario" data-cerrar>Cancelar</button>
+        <button type="submit" id="restaurar-confirmar" class="primario">Restaurar</button>
       </div>
     </form>
   </dialog>

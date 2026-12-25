@@ -12,3 +12,4 @@
 # Configuración local
 .claude/settings.local.json
 .env
+gastos-respaldo*

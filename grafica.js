@@ -1,16 +1,21 @@
-// Gráfica "Evolución": columnas SVG por mes o por día. Los cálculos están en logica.js.
+// Gráficas de columnas SVG: "Evolución" (por mes o por día) y "Gastos por categoría".
+// Los cálculos están en logica.js; aquí se describe cada gráfica y todas se dibujan igual.
 import * as L from './logica.js';
 import { $, crear } from './ui.js';
 
-const ALTO = 200;
-const MARGEN = { arriba: 26, derecha: 4, abajo: 36 };
+const ARRIBA = 26;
+const DERECHA = 4;
 const ANCHO_MAXIMO = 24;
 const TOQUE = 12; // px a cada lado: un día mide menos que un dedo
+const ANCHO_LETRA = 7; // aproximado, con letra de 12 px
+const FRANJA_MINIMA = 15; // para que las etiquetas inclinadas no se encimen
+const MAX_ETIQUETA = 15; // "Entretenimiento"
 
 let datos = null; // { gastos, mes, presupuesto }
 let modo = 'meses';
 let diaElegido = null;
-let anchoDibujado = 0;
+let categoriaElegida; // null es la columna que junta las menores
+const anchoDibujado = {};
 let irAMes = null;
 
 function svg(etiqueta, atributos = {}, texto) {
@@ -20,33 +25,103 @@ function svg(etiqueta, atributos = {}, texto) {
   return el;
 }
 
-/** Columnas con lo que necesita el dibujo, sin importar si son meses o días. */
-function leerColumnas() {
-  if (modo === 'meses') {
-    return L.serieMensual(datos.gastos, datos.mes).map(({ mes, centavos }, i) => ({
-      clave: mes,
-      centavos,
-      nombre: L.nombreMes(mes),
-      eje: L.nombreMesCorto(mes),
-      anio: i === 0 || mes.endsWith('-01') ? mes.slice(0, 4) : '',
-      resaltada: mes === datos.mes,
-    }));
-  }
-  return L.serieDiaria(datos.gastos, datos.mes).map(({ fecha, centavos }, i) => ({
+// ---------- Qué muestra cada gráfica ----------
+
+function describirMeses() {
+  const columnas = L.serieMensual(datos.gastos, datos.mes).map(({ mes, centavos }, i) => ({
+    clave: mes,
+    centavos,
+    nombre: L.nombreMes(mes),
+    eje: L.nombreMesCorto(mes),
+    anio: i === 0 || mes.endsWith('-01') ? mes.slice(0, 4) : '',
+    resaltada: mes === datos.mes,
+  }));
+  const de = columnas[0].nombre;
+  const a = columnas.at(-1).nombre;
+  const limite = datos.presupuesto;
+  return {
+    columnas,
+    limite,
+    proporcion: 0.5,
+    destacada: columnas.length - 1,
+    atributoElegida: 'aria-current',
+    elegir: (c) => irAMes(c.clave),
+    titulo: `Gastos por mes, de ${de} a ${a}. Elige uno para abrirlo.`,
+    vacio: `No hay gastos entre ${de} y ${a}.`,
+    tabla: `Gasto por mes.${limite ? ` Presupuesto mensual: ${L.formatearMXN(limite)}.` : ''}`,
+    filas: columnas,
+  };
+}
+
+function describirDias() {
+  const mes = L.nombreMes(datos.mes);
+  const columnas = L.serieDiaria(datos.gastos, datos.mes).map(({ fecha, centavos }, i) => ({
     clave: fecha,
     centavos,
     nombre: L.nombreDia(fecha),
     eje: i % 7 === 0 ? String(i + 1) : '',
-    anio: '',
     resaltada: fecha === diaElegido,
   }));
+  return {
+    columnas,
+    flechasEligen: true,
+    acercar: true,
+    elegir: (c) => {
+      diaElegido = c.clave;
+      dibujar('evolucion');
+    },
+    titulo: `Gastos por día en ${mes}`,
+    vacio: `No hay gastos en ${mes}.`,
+    tabla: `Gasto por día en ${mes}. Los días que no aparecen no tienen gastos.`,
+    filas: columnas.filter((c) => c.centavos),
+  };
 }
 
-function escribirLectura(columna) {
-  const texto = $('evolucion-lectura');
-  if (columna) texto.replaceChildren(`${columna.nombre}: `, crear('strong', '', L.formatearMXN(columna.centavos)));
+const recortar = (t) => (t.length > MAX_ETIQUETA ? `${t.slice(0, MAX_ETIQUETA - 1).trimEnd()}…` : t);
+
+function describirCategorias(ancho) {
+  const mes = L.nombreMes(datos.mes);
+  const gastos = datos.gastos.filter((g) => L.mesDe(g.fecha) === datos.mes);
+  const { total, categorias } = L.resumir(gastos);
+  const conParte = (nombre, centavos) => ({ nombre, centavos, parte: `${L.porcentaje(centavos, total)}%` });
+  const caben = Math.max(2, Math.floor((ancho - 60) / FRANJA_MINIMA));
+  const columnas = L.serieCategorias(gastos, caben).map(({ categoria, centavos, cuantas }) => ({
+    ...conParte(categoria ?? `${cuantas} categorías más (están en la tabla)`, centavos),
+    clave: categoria,
+    eje: recortar(categoria ?? `${cuantas} más`),
+  }));
+  const elegida = columnas.find((c) => c.clave === categoriaElegida) ?? columnas[0];
+  if (elegida) elegida.resaltada = true;
+  return {
+    columnas,
+    alto: 254, // más o menos lo que ocupa "Evolución" con su selector
+    inclinable: true,
+    flechasEligen: true,
+    elegir: (c) => {
+      categoriaElegida = c.clave;
+      dibujar('reparto');
+    },
+    titulo: `Gastos por categoría en ${mes}`,
+    vacio: `No hay gastos en ${mes}.`,
+    tabla: `Gasto por categoría en ${mes}.`,
+    filas: categorias.map((c) => conParte(c.categoria, c.centavos)),
+  };
+}
+
+function describir(id, ancho) {
+  if (id === 'reparto') return describirCategorias(ancho);
+  return modo === 'meses' ? describirMeses() : describirDias();
+}
+
+const monto = (c) => `${L.formatearMXN(c.centavos)}${c.parte ? ` · ${c.parte}` : ''}`;
+
+function escribirLectura(id, columna) {
+  const texto = $(`${id}-lectura`);
+  if (columna) texto.replaceChildren(`${columna.nombre}: `, crear('strong', '', monto(columna)));
   else texto.textContent = 'Toca un día para ver su fecha y monto.';
 }
+
+// ---------- Dibujo ----------
 
 /** Extremo superior redondeado y base recta. */
 function trazo(x, ancho, y, base) {
@@ -54,45 +129,31 @@ function trazo(x, ancho, y, base) {
   return `M${x} ${base}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}H${x + ancho - r}A${r} ${r} 0 0 1 ${x + ancho} ${y + r}V${base}Z`;
 }
 
-function elegir(columna) {
-  if (modo === 'meses') {
-    irAMes(columna.clave);
-    return;
-  }
-  diaElegido = columna.clave;
-  dibujar();
-}
-
 /** Un toque impreciso en un día vacío va al día con gasto más cercano. */
 function masCercana(columnas, i, franja) {
-  if (modo === 'meses' || columnas[i].centavos) return columnas[i];
+  if (columnas[i].centavos) return columnas[i];
   const lejos = (c) => Math.abs(columnas.indexOf(c) - i);
   const [cerca] = columnas.filter((c) => c.centavos && lejos(c) * franja <= TOQUE)
     .sort((a, b) => lejos(a) - lejos(b));
   return cerca ?? columnas[i];
 }
 
-function dibujarSVG(columnas, ancho) {
+function dibujarSVG(id, vista, ancho) {
+  const { columnas, limite, alto = 200, proporcion = 0.66, atributoElegida = 'aria-pressed' } = vista;
   const maximo = Math.max(...columnas.map((c) => c.centavos));
-  const limite = modo === 'meses' ? datos.presupuesto : null;
   const marcas = L.marcasEje(Math.max(maximo, limite ?? 0));
   const tope = marcas.at(-1);
-  // Lugar para el texto más largo del eje (unos 7 px por letra).
-  const inicio = Math.max(50, 8 + 7 * Math.max(...marcas.map((m) => L.textoEje(m, tope).length)));
-  const base = ALTO - MARGEN.abajo;
-  const y = (centavos) => base - (centavos * (base - MARGEN.arriba)) / tope;
-  const franja = (ancho - inicio - MARGEN.derecha) / columnas.length;
-  const grosor = Math.min(ANCHO_MAXIMO, franja * (modo === 'meses' ? 0.5 : 0.66));
+  // Lugar para el texto más largo del eje.
+  const inicio = Math.max(50, 8 + ANCHO_LETRA * Math.max(...marcas.map((m) => L.textoEje(m, tope).length)));
+  const franja = (ancho - inicio - DERECHA) / columnas.length;
+  const inclinadas = vista.inclinable && columnas.some((c) => c.eje.length * ANCHO_LETRA > franja);
+  const base = alto - (inclinadas ? 96 : 36);
+  const y = (centavos) => base - (centavos * (base - ARRIBA)) / tope;
+  const grosor = Math.min(ANCHO_MAXIMO, franja * proporcion);
   const resaltada = columnas.findIndex((c) => c.resaltada);
 
   const dibujo = svg('svg', {
-    width: ancho,
-    height: ALTO,
-    viewBox: `0 0 ${ancho} ${ALTO}`,
-    role: 'group',
-    'aria-label': modo === 'meses'
-      ? `Gastos por mes, de ${columnas[0].nombre} a ${columnas.at(-1).nombre}. Elige uno para abrirlo.`
-      : `Gastos por día en ${L.nombreMes(datos.mes)}`,
+    width: ancho, height: alto, viewBox: `0 0 ${ancho} ${alto}`, role: 'group', 'aria-label': vista.titulo,
   });
   for (const m of marcas) {
     dibujo.append(
@@ -110,19 +171,25 @@ function dibujarSVG(columnas, ancho) {
       class: `columna${c.resaltada ? ' resaltada' : resaltada >= 0 ? ' atenuada' : ''}`,
       role: 'button',
       tabindex: i === conTabulador ? 0 : -1,
-      'aria-label': `${c.nombre}: ${L.formatearMXN(c.centavos)}`,
-      ...(modo === 'meses' ? { 'aria-current': c.resaltada } : { 'aria-pressed': c.resaltada }),
+      'aria-label': `${c.nombre}: ${monto(c)}`,
+      [atributoElegida]: Boolean(c.resaltada),
     });
-    g.append(svg('rect', { class: 'toque', x: izquierda, y: 1, width: franja, height: ALTO - 2, rx: 4 }));
+    g.append(svg('rect', { class: 'toque', x: izquierda, y: 1, width: franja, height: alto - 2, rx: 4 }));
     if (c.centavos) { // al menos 2 px, para que un monto pequeño no parezca cero
       g.append(svg('path', { d: trazo(centro - grosor / 2, grosor, Math.min(y(c.centavos), base - 2), base) }));
     }
-    if (c.eje) g.append(svg('text', { x: centro, y: base + 16, 'text-anchor': 'middle' }, c.eje));
+    if (inclinadas) {
+      const x = centro + 4;
+      const abajo = base + 12;
+      g.append(svg('text', { x, y: abajo, 'text-anchor': 'end', transform: `rotate(-60 ${x} ${abajo})` }, c.eje));
+    } else if (c.eje) {
+      g.append(svg('text', { x: centro, y: base + 16, 'text-anchor': 'middle' }, c.eje));
+    }
     if (c.anio) g.append(svg('text', { x: centro, y: base + 31, 'text-anchor': 'middle' }, c.anio));
 
-    g.addEventListener('pointerover', () => escribirLectura(c));
-    g.addEventListener('focus', () => escribirLectura(c));
-    g.addEventListener('click', () => elegir(masCercana(columnas, i, franja)));
+    g.addEventListener('pointerover', () => escribirLectura(id, c));
+    g.addEventListener('focus', () => escribirLectura(id, c));
+    g.addEventListener('click', () => vista.elegir(vista.acercar ? masCercana(columnas, i, franja) : c));
     g.addEventListener('keydown', (ev) => {
       const destino = {
         ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: columnas.length - 1, Enter: i, ' ': i,
@@ -130,7 +197,7 @@ function dibujarSVG(columnas, ancho) {
       if (destino === undefined) return;
       ev.preventDefault();
       if (!columnas[destino]) return;
-      if (modo === 'dias' || destino === i) elegir(columnas[destino]);
+      if (vista.flechasEligen || destino === i) vista.elegir(columnas[destino]);
       else grupos[destino].focus();
     });
     return g;
@@ -145,8 +212,8 @@ function dibujarSVG(columnas, ancho) {
       svg('text', { x: inicio + 28, y: 12 }, `Presupuesto ${L.formatearBreve(limite)}`),
     );
   }
-  // Un solo valor escrito: el del mes visible o el del día más alto.
-  const destacada = modo === 'meses' ? resaltada : columnas.findIndex((c) => c.centavos === maximo);
+  // Un solo valor escrito: el del mes visible o el de la columna más alta.
+  const destacada = vista.destacada ?? columnas.findIndex((c) => c.centavos === maximo);
   const valor = svg('text', {
     class: 'sobre valor',
     x: inicio + franja * (destacada + 0.5),
@@ -165,71 +232,81 @@ function acomodar(valor, inicio, ancho) {
   valor.setAttribute('x', Math.max(inicio + mitad, Math.min(ancho - mitad - 1, x)));
 }
 
-function pintarTabla(columnas) {
-  const limite = modo === 'meses' && datos.presupuesto;
-  const titulo = crear('caption', 'tenue', modo === 'meses'
-    ? `Gasto por mes.${limite ? ` Presupuesto mensual: ${L.formatearMXN(limite)}.` : ''}`
-    : `Gasto por día en ${L.nombreMes(datos.mes)}. Los días que no aparecen no tienen gastos.`);
+function pintarTabla(id, { tabla, filas }) {
   const cuerpo = crear('tbody');
-  cuerpo.append(...columnas.filter((c) => modo === 'meses' || c.centavos).map((c) => {
+  cuerpo.append(...filas.map((c) => {
     const tr = crear('tr');
     const nombre = crear('th', '', c.nombre);
     nombre.scope = 'row';
-    tr.append(nombre, crear('td', '', L.formatearMXN(c.centavos)));
+    tr.append(nombre, crear('td', '', monto(c)));
     return tr;
   }));
-  $('evolucion-tabla').replaceChildren(titulo, cuerpo);
+  $(`${id}-tabla`).replaceChildren(crear('caption', 'tenue', tabla), cuerpo);
 }
 
-function dibujar() {
-  if (!datos) return;
-  const lienzo = $('evolucion-grafica');
+function dibujar(id) {
+  const lienzo = $(`${id}-grafica`);
   const teniaFoco = lienzo.contains(document.activeElement);
-  const columnas = leerColumnas();
-  const vacia = columnas.every((c) => !c.centavos);
+  const ancho = lienzo.parentElement.firstElementChild.offsetWidth; // el lienzo puede estar oculto
+  const vista = describir(id, ancho);
+  const elegida = vista.columnas.find((c) => c.resaltada);
+  const vacia = vista.columnas.every((c) => !c.centavos);
 
-  $('evolucion-meses').setAttribute('aria-pressed', modo === 'meses');
-  $('evolucion-dias').setAttribute('aria-pressed', modo === 'dias');
-  $('evolucion-vacia').hidden = !vacia;
-  $('evolucion-vacia').textContent = modo === 'meses'
-    ? `No hay gastos entre ${columnas[0].nombre} y ${columnas.at(-1).nombre}.`
-    : `No hay gastos en ${L.nombreMes(datos.mes)}.`;
-  for (const id of ['evolucion-grafica', 'evolucion-lectura', 'evolucion-detalle']) $(id).hidden = vacia;
+  $(`${id}-vacia`).hidden = !vacia;
+  $(`${id}-vacia`).textContent = vista.vacio;
+  for (const parte of ['grafica', id === 'reparto' ? 'pie' : 'lectura', 'detalle']) $(`${id}-${parte}`).hidden = vacia;
   if (vacia) {
     lienzo.replaceChildren();
-    if (teniaFoco) $('evolucion-meses').focus();
+    if (teniaFoco) $('puntos').querySelector('[aria-pressed="true"]').focus();
     return;
   }
 
-  anchoDibujado = lienzo.clientWidth;
-  const { dibujo, valor, inicio } = dibujarSVG(columnas, anchoDibujado);
+  anchoDibujado[id] = ancho;
+  const { dibujo, valor, inicio } = dibujarSVG(id, vista, ancho);
   lienzo.replaceChildren(dibujo);
-  acomodar(valor, inicio, anchoDibujado);
-  escribirLectura(columnas.find((c) => c.resaltada));
+  acomodar(valor, inicio, ancho);
+  escribirLectura(id, elegida);
   if (teniaFoco) lienzo.querySelector('[tabindex="0"]').focus({ preventScroll: true });
-  pintarTabla(columnas);
+  pintarTabla(id, vista);
+  if (id === 'reparto') {
+    const ver = $('reparto-ver');
+    ver.value = elegida.clave ?? '';
+    ver.disabled = elegida.clave === null;
+    ver.setAttribute('aria-label', `Ver gastos de ${elegida.nombre}`);
+  }
 }
 
 export function pintarGrafica(gastos, mes, presupuesto) {
   if (mes !== datos?.mes) diaElegido = null;
   datos = { gastos, mes, presupuesto };
-  dibujar();
+  dibujar('evolucion');
+  dibujar('reparto');
 }
 
-/** `alElegirMes(mes)` se llama al tocar la columna de un mes. */
-export function iniciarGrafica(alElegirMes) {
+/**
+ * `alElegirMes(mes)` se llama al tocar la columna de un mes y `alVerGastos(categoria)`,
+ * al pedir los gastos de la categoría elegida.
+ */
+export function iniciarGrafica(alElegirMes, alVerGastos) {
   irAMes = alElegirMes;
-  for (const [id, nuevo] of [['evolucion-meses', 'meses'], ['evolucion-dias', 'dias']]) {
-    $(id).addEventListener('click', () => {
+  for (const [boton, nuevo] of [['evolucion-meses', 'meses'], ['evolucion-dias', 'dias']]) {
+    $(boton).addEventListener('click', () => {
       modo = nuevo;
       diaElegido = null;
-      dibujar();
+      $('evolucion-meses').setAttribute('aria-pressed', modo === 'meses');
+      $('evolucion-dias').setAttribute('aria-pressed', modo === 'dias');
+      dibujar('evolucion');
     });
   }
-  const lienzo = $('evolucion-grafica');
-  // Al quitar el puntero vuelve a leerse la columna elegida.
-  lienzo.addEventListener('pointerleave', () => escribirLectura(leerColumnas().find((c) => c.resaltada)));
-  new ResizeObserver(() => {
-    if (lienzo.clientWidth && lienzo.clientWidth !== anchoDibujado) dibujar();
-  }).observe(lienzo);
+  $('reparto-ver').addEventListener('click', () => alVerGastos($('reparto-ver').value));
+  for (const id of ['evolucion', 'reparto']) {
+    const lienzo = $(`${id}-grafica`);
+    // Al quitar el puntero vuelve a leerse la columna elegida.
+    lienzo.addEventListener('pointerleave', () => {
+      escribirLectura(id, describir(id, anchoDibujado[id]).columnas.find((c) => c.resaltada));
+    });
+    new ResizeObserver(() => {
+      if (lienzo.clientWidth && lienzo.clientWidth !== anchoDibujado[id]) dibujar(id);
+    }).observe(lienzo);
+  }
 }

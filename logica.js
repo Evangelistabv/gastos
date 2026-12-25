@@ -64,6 +64,9 @@ export function esFechaValida(texto) {
   return dia <= new Date(anio, mes, 0).getDate();
 }
 
+/** Número de día, para restar fechas sin que influya el horario de verano. */
+export const numeroDia = (fecha) => Date.parse(`${fecha}T00:00:00Z`) / 86400000;
+
 export const mesDe = (fecha) => fecha.slice(0, 7);
 
 export function moverMes(mes, cantidad) {
@@ -205,6 +208,21 @@ export function serieDiaria(gastos, mes) {
   });
 }
 
+/**
+ * [{ categoria, centavos }] de mayor a menor; suman el total. Si hay más de `maximo`,
+ * la última junta las menores: { categoria: null, centavos, cuantas }.
+ */
+export function serieCategorias(gastos, maximo) {
+  const { categorias } = resumir(gastos);
+  if (categorias.length <= maximo) return categorias;
+  const menores = categorias.slice(maximo - 1);
+  return [...categorias.slice(0, maximo - 1), {
+    categoria: null,
+    centavos: menores.reduce((s, c) => s + c.centavos, 0),
+    cuantas: menores.length,
+  }];
+}
+
 /** Marcas redondas del eje, en centavos: de 0 a un tope que cubre `maximo`, máximo 5. */
 export function marcasEje(maximo) {
   const pesos = Math.max(1, Math.ceil(maximo / 100));
@@ -250,6 +268,9 @@ const CAMPOS = ['fecha', 'categoria', 'centavos', 'nota',
   'cuentaId', 'fechaCargo', 'descripcion', 'signo', 'tipo', 'marca'];
 
 export const mismosDatos = (a, b) => CAMPOS.every((c) => (a[c] ?? '') === (b[c] ?? ''));
+
+export const mismaCuenta = (a, b) => ['id', 'banco', 'nombre', 'tipo', 'ultimos4']
+  .every((c) => (a[c] ?? '') === (b[c] ?? ''));
 
 // ---------- CSV ----------
 
@@ -350,7 +371,7 @@ export function huella(texto) {
   return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
 }
 
-const ID_VALIDO = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+export const ID_VALIDO = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
 /** Lee las columnas de banco de una fila; null si es un gasto manual. */
 function leerDatosDeBanco(leer, leerFecha) {

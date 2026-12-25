@@ -37,8 +37,6 @@ export function identificar(movimientos, cuentaId) {
   });
 }
 
-const dias = (fecha) => Date.parse(`${fecha}T00:00:00Z`) / 86400000;
-
 /** Compara las filas con lo guardado: pone id, estado, incluir y parecido. */
 export function cotejar(filas, cuentaId, { guardados, borrados }) {
   const porId = new Map(guardados.map((g) => [g.id, g]));
@@ -52,7 +50,7 @@ export function cotejar(filas, cuentaId, { guardados, borrados }) {
     f.estado = estado;
     f.parecido = estado !== 'guardado' && !L.motivoFijo(f.mov)
       ? manuales.find((g) => g.centavos === f.mov.centavos
-        && Math.abs(dias(g.fecha) - dias(f.mov.fecha)) <= 1) ?? null
+        && Math.abs(L.numeroDia(g.fecha) - L.numeroDia(f.mov.fecha)) <= 1) ?? null
       : null;
   });
 }
