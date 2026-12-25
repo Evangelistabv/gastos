@@ -5,7 +5,7 @@ import * as db from './db.js';
 import { clasificar, comercio } from './reglas.js';
 import { interpretar } from './lectores/indice.js';
 import { leerPDF } from './lectores/archivo-pdf.js';
-import { $, conBoton, crear, llenarSelect } from './ui.js';
+import { $, conBoton, crear, llenarConceptos, llenarSelect } from './ui.js';
 
 const MAX_BYTES = 25 * 1024 * 1024;
 
@@ -68,6 +68,15 @@ export function corregirConcepto(filas, fila, categoria) {
   return { comercio: clave, categoria };
 }
 
+/** Filas que se guardarían como gasto sin tener concepto. */
+export const sinConcepto = (filas) => filas.filter((f) => f.estado !== 'guardado' && f.incluir
+  && L.porClasificar({ ...f.mov, categoria: f.categoria, marca: f.marca }));
+
+/** Salida rápida: no cuenta como corrección, así que no enseña ninguna regla. */
+export function ponerEnOtros(filas) {
+  for (const f of sinConcepto(filas)) f.categoria = 'Otros';
+}
+
 export const aMovimiento = (f, cuentaId) => ({
   id: f.id, categoria: f.categoria, nota: '', cuentaId, marca: f.marca, ...f.mov,
 });
@@ -88,7 +97,7 @@ export function totalesDe(filas) {
 // ---------- Interfaz ----------
 
 const NUEVA = 'nueva';
-let vista = null; // { estado, filas, cuentas, guardados, borrados, reglas, nuevasReglas }
+let vista = null; // lo que muestra el diálogo; ver abrirVista
 let alGuardar = null;
 
 function informar(texto, esError = false) {
@@ -188,10 +197,21 @@ function pintarTotales() {
   if (t.borradas) partes.push(`${t.borradas} los habías borrado`);
   if (t.parecidas) partes.push(`${t.parecidas} se parecen a gastos hechos a mano`);
   $('vista-conteo').textContent = `${partes.join(' · ')}.`;
+  const faltan = sinConcepto(vista.filas).length;
+  $('vista-faltan').hidden = !faltan;
+  $('vista-faltan').textContent = `${faltan === 1 ? 'Falta 1' : `Faltan ${faltan}`} por clasificar. Ver`;
+  $('vista-otros').disabled = !faltan;
   const boton = $('vista-guardar');
   boton.disabled = !t.incluidas;
   boton.textContent = !t.incluidas ? 'Nada que guardar'
     : `Guardar ${t.incluidas}${noCuadran().length ? ' de todos modos' : ''}`;
+}
+
+function irAlPrimero() {
+  const faltan = new Set(sinConcepto(vista.filas));
+  const { concepto } = vista.enPantalla.find((f) => faltan.has(f));
+  concepto.scrollIntoView({ block: 'center' }); // el pie fijo taparía el borde inferior
+  concepto.focus({ preventScroll: true });
 }
 
 /** Actualiza lo que depende de las correcciones, sin perder el foco. */
@@ -201,7 +221,12 @@ function refrescarFila(f) {
   f.el.className = `movimiento${!f.incluir ? ' excluido' : motivo ? ' no-cuenta' : ''}`;
   f.casilla.checked = f.incluir;
   f.motivo.textContent = motivo ? `No cuenta · ${motivo}` : '';
-  if (f.concepto) f.concepto.value = f.categoria;
+  if (!f.concepto) return;
+  // Lo que no cuenta como gasto no lleva concepto.
+  f.concepto.disabled = Boolean(motivo);
+  f.concepto.options[0].textContent = motivo ? 'Sin concepto' : 'Elige un concepto…';
+  f.concepto.value = motivo || f.categoria === L.SIN_CLASIFICAR ? '' : f.categoria;
+  f.el.classList.toggle('pendiente', f.incluir && !f.concepto.value && !motivo);
 }
 
 function crearFila(f) {
@@ -236,14 +261,15 @@ function crearFila(f) {
 
   f.concepto = null;
   if (!L.motivoFijo(mov)) {
-    const campos = crear('div', 'campos');
+    const campos = crear('div', f.arriba ? 'campos amplios' : 'campos');
     f.concepto = crear('select');
     f.concepto.setAttribute('aria-label', `Concepto de ${mov.descripcion}`);
-    llenarSelect(f.concepto, [...new Set([...L.CATEGORIAS, f.categoria])].map((c) => [c, c]), f.categoria);
+    llenarConceptos(f.concepto, f.categoria);
     f.concepto.addEventListener('change', () => {
       const regla = corregirConcepto(vista.filas, f, f.concepto.value);
       vista.nuevasReglas.set(regla.comercio, regla);
       vista.filas.forEach(refrescarFila);
+      pintarTotales();
     });
     const marca = crear('select');
     marca.setAttribute('aria-label', `¿Cuenta como gasto? ${mov.descripcion}`);
@@ -260,16 +286,34 @@ function crearFila(f) {
   return li;
 }
 
+/** Lo que falta clasificar va primero y junto por comercio. Al elegir no se reordena. */
 function pintarFilas() {
   const guardadas = vista.filas.filter((f) => f.estado === 'guardado');
-  $('vista-lista').replaceChildren(...vista.filas.filter((f) => f.estado !== 'guardado').map(crearFila));
+  const visibles = vista.filas.filter((f) => f.estado !== 'guardado');
+  for (const f of sinConcepto(visibles)) f.arriba = true; // y ahí se queda aunque se cambie de cuenta
+  const grupos = new Map();
+  for (const f of visibles.filter((v) => v.arriba)) {
+    const clave = comercio(f.mov.descripcion);
+    grupos.set(clave, [...(grupos.get(clave) ?? []), f]);
+  }
+  const demas = visibles.filter((f) => !f.arriba);
+  vista.enPantalla = [...[...grupos.values()].flat(), ...demas];
+
+  $('vista-pendientes').hidden = !grupos.size;
+  $('vista-demas').hidden = !grupos.size || !demas.length;
+  $('vista-pendientes-lista').replaceChildren(...[...grupos.values()].flatMap((filas) => [
+    ...(filas.length > 1
+      ? [crear('li', 'grupo', `${filas[0].mov.descripcion} · ${filas.length} movimientos`)] : []),
+    ...filas.map(crearFila),
+  ]));
+  $('vista-lista').replaceChildren(...demas.map(crearFila));
   $('vista-guardados').hidden = !guardadas.length;
   $('vista-guardados-titulo').textContent = `Ya guardados, no se tocan (${guardadas.length})`;
   $('vista-guardados-lista').replaceChildren(...guardadas.map((f) => {
     f.el = null;
     const li = crear('li', 'fila');
     li.append(
-      crear('span', '', `${f.mov.descripcion} · ${f.guardado.categoria}`),
+      crear('span', '', `${f.mov.descripcion} · ${L.motivoNoCuenta(f.guardado) || f.guardado.categoria}`),
       crear('span', '', L.formatearMXN(f.guardado.centavos)),
     );
     return li;
@@ -278,6 +322,10 @@ function pintarFilas() {
 }
 
 async function guardar() {
+  if (sinConcepto(vista.filas).length) {
+    irAlPrimero();
+    return;
+  }
   const cuenta = cuentaElegida();
   if (!cuenta.nombre) {
     $('vista-nombre').focus();
@@ -298,6 +346,7 @@ async function guardar() {
 function cerrarVista() {
   vista = null;
   $('dlg-vista').close();
+  $('vista-pendientes-lista').replaceChildren();
   $('vista-lista').replaceChildren();
   $('vista-guardados-lista').replaceChildren();
 }
@@ -332,6 +381,12 @@ export function iniciarImportacion(despues) {
   $('form-vista').addEventListener('submit', (ev) => {
     ev.preventDefault();
     conBoton($('vista-guardar'), $('vista-error'), guardar);
+  });
+  $('vista-faltan').addEventListener('click', irAlPrimero);
+  $('vista-otros').addEventListener('click', () => {
+    ponerEnOtros(vista.filas);
+    vista.filas.forEach(refrescarFila);
+    pintarTotales();
   });
   $('vista-cancelar').addEventListener('click', () => { if (puedeDescartar()) cerrarVista(); });
   $('dlg-vista').addEventListener('cancel', (ev) => { // tecla Escape o botón Atrás

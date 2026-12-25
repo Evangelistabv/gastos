@@ -1,6 +1,6 @@
 // Sube VERSION cada vez que cambie cualquier archivo de la app; si no, los
 // dispositivos donde ya está instalada seguirán usando la copia anterior.
-const VERSION = 2;
+const VERSION = 3;
 const PREFIJO = 'gastos-pwa-';
 const CACHE = `${PREFIJO}v${VERSION}`;
 const ARCHIVOS = [
@@ -10,7 +10,9 @@ const ARCHIVOS = [
   'db.js',
   'logica.js',
   'ui.js',
+  'grafica.js',
   'importar.js',
+  'pendientes.js',
   'reglas.js',
   'lectores/indice.js',
   'lectores/archivo-pdf.js',

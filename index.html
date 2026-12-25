@@ -35,6 +35,26 @@
       <button type="button" id="editar-presupuesto" class="secundario"></button>
     </section>
 
+    <section class="tarjeta pendientes" id="seccion-pendientes" aria-labelledby="pendientes-texto" hidden>
+      <p id="pendientes-texto"></p>
+      <button type="button" id="clasificar" class="primario">Clasificar</button>
+    </section>
+
+    <section class="tarjeta" aria-labelledby="t-evolucion">
+      <h2 id="t-evolucion">Evolución</h2>
+      <div class="selector" role="group" aria-label="Ver la gráfica">
+        <button type="button" id="evolucion-meses" aria-pressed="true">Por mes</button>
+        <button type="button" id="evolucion-dias" aria-pressed="false">Por día</button>
+      </div>
+      <p id="evolucion-vacia" class="tenue" hidden></p>
+      <div id="evolucion-grafica" class="grafica" hidden></div>
+      <p id="evolucion-lectura" class="lectura" hidden></p>
+      <details id="evolucion-detalle" hidden>
+        <summary>Ver como tabla</summary>
+        <table id="evolucion-tabla"></table>
+      </details>
+    </section>
+
     <section class="tarjeta" id="seccion-categorias" aria-labelledby="t-categorias">
       <h2 id="t-categorias">Por categoría</h2>
       <ul id="categorias"></ul>
@@ -86,9 +106,11 @@
       <p id="gasto-banco" class="tenue" hidden></p>
       <label for="monto">Monto (MXN)</label>
       <input id="monto" type="text" inputmode="decimal" placeholder="0.00" aria-describedby="gasto-error">
-      <label for="categoria">Categoría</label>
-      <select id="categoria" aria-describedby="regla-ayuda"></select>
-      <p id="regla-ayuda" class="tenue" hidden>Si la cambias, se recordará para este comercio en los próximos estados de cuenta.</p>
+      <div id="campo-categoria">
+        <label for="categoria">Categoría</label>
+        <select id="categoria" aria-describedby="regla-ayuda gasto-error"></select>
+        <p id="regla-ayuda" class="tenue" hidden>Si la cambias, se recordará para este comercio en los próximos estados de cuenta.</p>
+      </div>
       <div id="campo-marca" hidden>
         <label for="marca">¿Cuenta como gasto?</label>
         <select id="marca"></select>
@@ -114,6 +136,22 @@
       <button type="button" class="secundario" data-cerrar autofocus>Cancelar</button>
       <button type="button" id="confirmar-borrar" class="peligro">Sí, borrar</button>
     </div>
+  </dialog>
+
+  <dialog id="dlg-clasificar" aria-labelledby="clasificar-titulo">
+    <form id="form-clasificar" novalidate autocomplete="off">
+      <h2 id="clasificar-titulo" tabindex="-1" autofocus>Clasificar gastos</h2>
+      <p class="tenue">El concepto que elijas se aplica a todos los gastos del comercio y se recuerda para la próxima vez.</p>
+      <ul id="clasificar-lista" class="movimientos"></ul>
+      <div class="vista-pie">
+        <p id="clasificar-conteo" class="tenue" role="status"></p>
+        <p id="clasificar-error" class="error" role="alert"></p>
+        <div class="acciones">
+          <button type="button" class="secundario" data-cerrar>Cancelar</button>
+          <button type="submit" id="clasificar-guardar" class="primario">Guardar</button>
+        </div>
+      </div>
+    </form>
   </dialog>
 
   <dialog id="dlg-presupuesto" aria-labelledby="presupuesto-titulo">
@@ -164,7 +202,14 @@
         <label for="vista-nombre">Nombre de la cuenta</label>
         <input id="vista-nombre" type="text" maxlength="40" aria-describedby="vista-error">
       </div>
-      <ul id="vista-lista"></ul>
+      <section id="vista-pendientes" aria-labelledby="vista-pendientes-titulo" hidden>
+        <h3 id="vista-pendientes-titulo">Por clasificar</h3>
+        <p class="tenue">Elige un concepto. Se aplica a todos los del mismo comercio y se recuerda para la próxima vez.</p>
+        <button type="button" id="vista-otros" class="secundario ancho">Poner los que faltan en Otros</button>
+        <ul id="vista-pendientes-lista" class="movimientos"></ul>
+      </section>
+      <h3 id="vista-demas" hidden>Los demás movimientos</h3>
+      <ul id="vista-lista" class="movimientos"></ul>
       <details id="vista-guardados" hidden>
         <summary id="vista-guardados-titulo"></summary>
         <ul id="vista-guardados-lista"></ul>
@@ -172,6 +217,7 @@
       <div class="vista-pie">
         <p class="fila"><span>Se sumará a tus gastos</span> <strong id="vista-gasto"></strong></p>
         <p id="vista-conteo" class="tenue"></p>
+        <div role="status"><button type="button" id="vista-faltan" class="faltan" hidden></button></div>
         <p id="vista-error" class="error" role="alert"></p>
         <div class="acciones">
           <button type="button" id="vista-cancelar" class="secundario">Cancelar</button>

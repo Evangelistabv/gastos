@@ -1,56 +1,103 @@
 // Interfaz. El texto del usuario o del CSV siempre se inserta con textContent.
 import * as L from './logica.js';
 import * as db from './db.js';
-import { $, conBoton, crear, llenarSelect } from './ui.js';
+import { $, conBoton, crear, llenarConceptos, llenarSelect } from './ui.js';
 import { comercio } from './reglas.js';
 import { BANCOS } from './lectores/indice.js';
+import { iniciarGrafica, pintarGrafica } from './grafica.js';
 import { MARCAS, iniciarImportacion } from './importar.js';
+import { iniciarPendientes, pintarAvisoPendientes } from './pendientes.js';
 
 let mes = L.mesDe(L.fechaLocal());
 let presupuesto = null;
 let cuentas = [];
 let enEdicion = null; // gasto que se está capturando o editando
+let categoriaAbierta = null; // la que muestra su desglose
+let desdeDesglose = false; // si la edición se abrió ahí, el foco vuelve ahí
 let turno = 0;
 
 // ---------- Pantalla principal ----------
 
 async function pintar() {
   const miTurno = ++turno;
-  const [gastos, guardado, registradas] = await Promise.all([
-    db.gastosDelMes(mes), db.leerPresupuesto(), db.leerCuentas(),
+  const [todos, guardado, registradas] = await Promise.all([
+    db.todosLosGastos(), db.leerPresupuesto(), db.leerCuentas(),
   ]);
   if (miTurno !== turno) return; // ya se pidió otro mes
   presupuesto = guardado ?? null;
   cuentas = registradas;
-  const { total, categorias } = L.resumir(gastos);
+  const gastos = todos.filter((g) => L.mesDe(g.fecha) === mes);
+  const { total } = L.resumir(gastos);
 
   $('mes-nombre').textContent = L.nombreMes(mes);
   $('mes-actual').hidden = mes === L.mesDe(L.fechaLocal());
   $('total').textContent = L.formatearMXN(total);
   pintarPresupuesto(total);
 
-  $('seccion-categorias').hidden = !categorias.length;
-  $('categorias').replaceChildren(...categorias.map(({ categoria, centavos }) => {
-    const li = crear('li');
-    const fila = crear('div', 'fila');
-    fila.append(
-      crear('span', '', categoria),
-      crear('span', '', `${L.formatearMXN(centavos)} · ${L.porcentaje(centavos, total)}%`),
-    );
-    const barra = crear('div', 'barra');
-    barra.setAttribute('aria-hidden', 'true');
-    const relleno = crear('div');
-    relleno.style.width = `${(centavos * 100) / total}%`;
-    barra.append(relleno);
-    li.append(fila, barra);
-    return li;
-  }));
-
+  pintarAvisoPendientes(todos);
+  pintarGrafica(todos, mes, presupuesto);
+  pintarCategorias(gastos);
   pintarBancos(gastos);
   pintarCuentas();
 
   $('vacio').hidden = gastos.length > 0;
   pintarLista(gastos.sort(L.compararGastos));
+}
+
+// ---------- Categorías y su desglose ----------
+
+const botonCategoria = (categoria) => [...$('categorias').querySelectorAll('.categoria')]
+  .find((b) => b.dataset.categoria === categoria);
+
+function pintarCategorias(gastos) {
+  const { total, categorias } = L.resumir(gastos);
+  if (!categorias.some((c) => c.categoria === categoriaAbierta)) categoriaAbierta = null;
+  $('seccion-categorias').hidden = !categorias.length;
+  $('categorias').replaceChildren(...categorias.map(({ categoria, centavos }) => {
+    const abierta = categoria === categoriaAbierta;
+    const fila = crear('span', 'fila');
+    fila.append(
+      crear('span', '', categoria),
+      crear('span', '', `${L.formatearMXN(centavos)} · ${L.porcentaje(centavos, total)}%`),
+    );
+    const barra = crear('span', 'barra');
+    barra.setAttribute('aria-hidden', 'true');
+    const relleno = crear('span');
+    relleno.style.width = `${(centavos * 100) / total}%`;
+    barra.append(relleno);
+
+    const boton = crear('button', 'categoria');
+    boton.type = 'button';
+    boton.dataset.categoria = categoria;
+    boton.setAttribute('aria-expanded', abierta);
+    boton.append(fila, barra);
+    boton.addEventListener('click', () => {
+      const altura = boton.getBoundingClientRect().top;
+      categoriaAbierta = abierta ? null : categoria;
+      pintarCategorias(gastos);
+      const nuevo = botonCategoria(categoria);
+      nuevo.focus({ preventScroll: true });
+      // Si se cerró otra más arriba, la categoría tocada no se mueve de su lugar.
+      scrollBy(0, nuevo.getBoundingClientRect().top - altura);
+    });
+    const li = crear('li');
+    li.append(boton);
+    if (abierta) {
+      boton.setAttribute('aria-controls', 'desglose');
+      li.append(crearDesglose(L.gastosDeCategoria(gastos, categoria), centavos));
+    }
+    return li;
+  }));
+}
+
+function crearDesglose(gastos, centavos) {
+  const desglose = crear('div', 'desglose');
+  desglose.id = 'desglose';
+  const n = gastos.length;
+  const ul = crear('ul');
+  ul.append(...gastos.map((g) => crearFilaGasto(g, true)));
+  desglose.append(crear('p', 'tenue', `${n === 1 ? '1 gasto' : `${n} gastos`} · ${L.formatearMXN(centavos)}`), ul);
+  return desglose;
 }
 
 function crearRenglon(clase, texto, centavos) {
@@ -113,6 +160,36 @@ function pintarPresupuesto(total) {
   if (aviso.textContent !== texto) aviso.textContent = texto;
 }
 
+/** Fila que abre la edición. En el desglose la categoría sobra y falta la fecha. */
+function crearFilaGasto(g, enDesglose = false) {
+  const motivo = L.motivoNoCuenta(g);
+  const cuenta = cuentas.find((c) => c.id === g.cuentaId);
+  const nombre = g.descripcion ?? (enDesglose ? g.nota || 'Sin nota' : g.categoria);
+  const detalle = [
+    enDesglose ? L.nombreDia(g.fecha) : g.cuentaId && !motivo && g.categoria,
+    cuenta && L.nombreCuenta(cuenta),
+  ].filter(Boolean).join(' · ');
+
+  const izquierda = crear('span');
+  izquierda.append(crear('span', 'nombre', nombre));
+  if (detalle) izquierda.append(crear('span', 'nota tenue', detalle));
+  if (motivo) izquierda.append(crear('span', 'etiqueta', `No cuenta · ${motivo}`));
+  if (g.nota && (g.descripcion || !enDesglose)) izquierda.append(crear('span', 'nota tenue', g.nota));
+
+  const boton = crear('button', motivo ? 'gasto no-cuenta' : 'gasto');
+  boton.type = 'button';
+  boton.dataset.id = g.id;
+  boton.title = 'Editar o borrar';
+  boton.append(izquierda, crear('span', '', L.formatearMXN(g.centavos)));
+  boton.addEventListener('click', () => {
+    desdeDesglose = enDesglose;
+    abrirGasto(g);
+  });
+  const li = crear('li');
+  li.append(boton);
+  return li;
+}
+
 function pintarLista(gastos) {
   const partes = [];
   let ul = null;
@@ -123,31 +200,13 @@ function pintarLista(gastos) {
       ul = crear('ul');
       partes.push(crear('h3', '', L.nombreDia(dia)), ul);
     }
-    const motivo = L.motivoNoCuenta(g);
-    const boton = crear('button', motivo ? 'gasto no-cuenta' : 'gasto');
-    boton.type = 'button';
-    boton.dataset.id = g.id;
-    const izquierda = crear('span');
-    if (g.cuentaId) {
-      const cuenta = cuentas.find((c) => c.id === g.cuentaId);
-      izquierda.append(crear('span', 'nombre', g.descripcion), crear('span', 'nota tenue',
-        [!motivo && g.categoria, cuenta && L.nombreCuenta(cuenta)].filter(Boolean).join(' · ')));
-    } else {
-      izquierda.append(crear('span', 'nombre', g.categoria));
-    }
-    if (motivo) izquierda.append(crear('span', 'etiqueta', `No cuenta · ${motivo}`));
-    if (g.nota) izquierda.append(crear('span', 'nota tenue', g.nota));
-    boton.append(izquierda, crear('span', '', L.formatearMXN(g.centavos)));
-    boton.title = 'Editar o borrar';
-    boton.addEventListener('click', () => abrirGasto(g));
-    const li = crear('li');
-    li.append(boton);
-    ul.append(li);
+    ul.append(crearFilaGasto(g));
   }
   $('lista').replaceChildren(...partes);
 }
 
 function cambiarMes(nuevo) {
+  if (nuevo !== mes) categoriaAbierta = null;
   mes = nuevo;
   return pintar().catch(mostrarFallo);
 }
@@ -160,12 +219,15 @@ function mostrarFallo(e) {
 
 // ---------- Alta, edición y borrado ----------
 
+/** Lo que no cuenta como gasto no lleva concepto. */
+function mostrarCategoria() {
+  $('campo-categoria').hidden = Boolean(enEdicion.cuentaId)
+    && !L.cuentaComoGasto({ ...enEdicion, marca: $('marca').value });
+}
+
 function abrirGasto(gasto) {
   enEdicion = gasto ?? { id: L.crearId() };
-  const categorias = gasto && !L.CATEGORIAS.includes(gasto.categoria)
-    ? [...L.CATEGORIAS, gasto.categoria] // categoría que llegó por CSV
-    : L.CATEGORIAS;
-  llenarSelect($('categoria'), categorias.map((c) => [c, c]));
+  llenarConceptos($('categoria'), gasto ? gasto.categoria : L.CONCEPTOS[0]);
 
   const importado = Boolean(gasto?.cuentaId);
   const fijo = importado ? L.motivoFijo(gasto) : '';
@@ -176,16 +238,25 @@ function abrirGasto(gasto) {
   $('regla-ayuda').hidden = !importado;
   $('campo-marca').hidden = !importado || Boolean(fijo);
   llenarSelect($('marca'), MARCAS, gasto?.marca ?? '');
+  mostrarCategoria();
 
   const hoy = L.fechaLocal();
   $('gasto-titulo').textContent = importado ? 'Editar movimiento' : gasto ? 'Editar gasto' : 'Nuevo gasto';
   $('monto').value = gasto ? L.centavosATexto(gasto.centavos) : '';
-  $('categoria').value = gasto ? gasto.categoria : L.CATEGORIAS[0];
   $('fecha').value = gasto ? gasto.fecha : (mes === L.mesDe(hoy) ? hoy : `${mes}-01`);
   $('nota').value = gasto ? gasto.nota : '';
   $('gasto-error').textContent = '';
   $('borrar').hidden = !gasto;
   $('dlg-gasto').showModal();
+}
+
+$('marca').addEventListener('change', mostrarCategoria);
+
+/** La lista se volvió a crear: devuelve el foco al gasto guardado o a lo más cercano. */
+function enfocarGasto(id) {
+  const enDesglose = desdeDesglose && ($('categorias').querySelector(`.gasto[data-id="${id}"]`)
+    ?? botonCategoria(categoriaAbierta));
+  (enDesglose || $('lista').querySelector(`.gasto[data-id="${id}"]`) || $('agregar')).focus();
 }
 
 $('form-gasto').addEventListener('submit', (ev) => {
@@ -204,7 +275,11 @@ $('form-gasto').addEventListener('submit', (ev) => {
       throw new Error('Elige una fecha válida.');
     }
     const { id, cuentaId, descripcion } = enEdicion;
-    const categoria = $('categoria').value;
+    const categoria = $('campo-categoria').hidden ? enEdicion.categoria : $('categoria').value;
+    if (!categoria) {
+      $('categoria').focus();
+      throw new Error('Elige un concepto.');
+    }
     const cambios = { fecha, centavos, categoria, nota: $('nota').value.trim() };
     if (cuentaId) cambios.marca = $('marca').value;
     // Corregir el concepto de un movimiento importado enseña la regla.
@@ -213,8 +288,7 @@ $('form-gasto').addEventListener('submit', (ev) => {
     await db.guardarGasto({ ...enEdicion, ...cambios }, regla);
     $('dlg-gasto').close();
     await cambiarMes(L.mesDe(fecha));
-    // La lista se volvió a crear: devuelve el foco al gasto guardado.
-    document.querySelector(`.gasto[data-id="${id}"]`)?.focus();
+    enfocarGasto(id);
     // Pide al navegador no borrar los datos si falta espacio.
     navigator.storage?.persist?.().catch(() => {});
   });
@@ -235,7 +309,7 @@ $('confirmar-borrar').addEventListener('click', (ev) => {
     }
     $('dlg-gasto').close();
     await cambiarMes(mes);
-    $('agregar').focus();
+    enfocarGasto(enEdicion.id);
   });
 });
 
@@ -322,6 +396,8 @@ $('borrar-cuenta').addEventListener('click', (ev) => {
 });
 
 iniciarImportacion((nuevo) => cambiarMes(nuevo));
+iniciarPendientes(() => cambiarMes(mes), mostrarFallo);
+iniciarGrafica((nuevo) => cambiarMes(nuevo));
 
 // ---------- CSV ----------
 
@@ -377,6 +453,8 @@ $('archivo').addEventListener('change', async () => {
       ...errores.slice(0, 10).map((e) => `Línea ${e.linea}: ${e.motivo}`),
     ];
     if (errores.length > 10) detalles.push(`…y ${errores.length - 10} errores más.`);
+    const pendientes = gastos.filter(L.porClasificar).length;
+    if (pendientes) detalles.push(`Sin clasificar en el archivo: ${pendientes}. Usa el botón Clasificar, arriba.`);
     mostrarResultado('Importación terminada.', detalles);
     await cambiarMes(mes);
   } catch (e) {
@@ -389,7 +467,10 @@ $('archivo').addEventListener('change', async () => {
 
 // ---------- Arranque ----------
 
-$('agregar').addEventListener('click', () => abrirGasto());
+$('agregar').addEventListener('click', () => {
+  desdeDesglose = false;
+  abrirGasto();
+});
 $('mes-anterior').addEventListener('click', () => cambiarMes(L.moverMes(mes, -1)));
 $('mes-siguiente').addEventListener('click', () => cambiarMes(L.moverMes(mes, 1)));
 $('mes-actual').addEventListener('click', async () => {

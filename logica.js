@@ -3,9 +3,12 @@
 
 export const CATEGORIAS = [
   'Comida', 'Restaurantes', 'Súper', 'Transporte', 'Casa', 'Servicios',
-  'Salud', 'Entretenimiento', 'Ropa', 'Educación', 'Otros', 'Sin clasificar',
+  'Salud', 'Entretenimiento', 'Ropa', 'Educación', 'Tecnología', 'Otros',
+  'Sin clasificar',
 ];
 export const SIN_CLASIFICAR = 'Sin clasificar';
+/** Lo que el usuario puede elegir: "Sin clasificar" solo marca lo que falta. */
+export const CONCEPTOS = CATEGORIAS.filter((c) => c !== SIN_CLASIFICAR);
 export const MAX_NOTA = 500;
 export const MAX_CATEGORIA = 40;
 
@@ -74,6 +77,8 @@ export function nombreMes(mes) {
   return `${MESES[m - 1]} de ${anio}`;
 }
 
+export const nombreMesCorto = (mes) => MESES[Number(mes.slice(5)) - 1].slice(0, 3);
+
 export function nombreDia(fecha) {
   const [anio, m, d] = fecha.split('-').map(Number);
   return `${DIAS[new Date(anio, m - 1, d).getDay()]} ${d} de ${MESES[m - 1]}`;
@@ -109,6 +114,9 @@ export function motivoNoCuenta(g) {
 }
 
 export const cuentaComoGasto = (g) => !motivoNoCuenta(g);
+
+/** Solo lo que cuenta como gasto necesita concepto. */
+export const porClasificar = (g) => g.categoria === SIN_CLASIFICAR && cuentaComoGasto(g);
 
 export const nombreCuenta = (c) => `${c.banco} · ${c.nombre}${c.ultimos4 ? ` ···${c.ultimos4}` : ''}`;
 
@@ -154,6 +162,10 @@ export function resumir(gastos) {
   return { total, categorias };
 }
 
+/** Los gastos que suman el total de una categoría, del más reciente al más antiguo. */
+export const gastosDeCategoria = (gastos, categoria) => gastos
+  .filter((g) => g.categoria === categoria && cuentaComoGasto(g)).sort(compararGastos);
+
 /** 'sin' | 'ok' | 'alerta' (>= 80 %) | 'excedido' (> 100 %). Solo compara enteros. */
 export function estadoPresupuesto(total, presupuesto) {
   if (!presupuesto) return 'sin';
@@ -163,6 +175,61 @@ export function estadoPresupuesto(total, presupuesto) {
 
 /** Porcentaje hacia abajo, para no mostrar "80 %" antes de llegar. */
 export const porcentaje = (parte, todo) => (todo ? Math.floor((parte * 100) / todo) : 0);
+
+// ---------- Gráfica de evolución ----------
+
+function sumarPor(gastos, clave) {
+  const sumas = new Map();
+  for (const g of gastos.filter(cuentaComoGasto)) {
+    sumas.set(clave(g), (sumas.get(clave(g)) || 0) + g.centavos);
+  }
+  return sumas;
+}
+
+/** [{ mes, centavos }] de los meses que terminan en `mes`; sin gastos valen 0. */
+export function serieMensual(gastos, mes, cantidad = 6) {
+  const sumas = sumarPor(gastos, (g) => mesDe(g.fecha));
+  return Array.from({ length: cantidad }, (_, i) => {
+    const m = moverMes(mes, i - cantidad + 1);
+    return { mes: m, centavos: sumas.get(m) || 0 };
+  });
+}
+
+/** [{ fecha, centavos }] de todos los días de `mes`. */
+export function serieDiaria(gastos, mes) {
+  const sumas = sumarPor(gastos, (g) => g.fecha);
+  const [anio, m] = mes.split('-').map(Number);
+  return Array.from({ length: new Date(anio, m, 0).getDate() }, (_, i) => {
+    const fecha = `${mes}-${dos(i + 1)}`;
+    return { fecha, centavos: sumas.get(fecha) || 0 };
+  });
+}
+
+/** Marcas redondas del eje, en centavos: de 0 a un tope que cubre `maximo`, máximo 5. */
+export function marcasEje(maximo) {
+  const pesos = Math.max(1, Math.ceil(maximo / 100));
+  let paso;
+  for (let base = 1; !paso; base *= 10) paso = [1, 2, 5].map((n) => n * base).find((p) => pesos <= p * 4);
+  return Array.from({ length: Math.ceil(pesos / paso) + 1 }, (_, i) => i * paso * 100);
+}
+
+const separarMiles = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
+
+/** "$2,000", "$20 mil" o "$2 M", con la misma unidad en todo el eje. */
+export function textoEje(centavos, tope) {
+  const pesos = centavos / 100;
+  if (!pesos) return '$0';
+  if (tope >= 100000000) return `$${separarMiles(pesos / 1000000)} M`;
+  if (tope >= 1000000) return `$${pesos / 1000} mil`;
+  return `$${separarMiles(pesos)}`;
+}
+
+/** Monto breve para una etiqueta: exacto hasta $999.99 y en pesos cerrados después. */
+export function formatearBreve(centavos) {
+  if (centavos < 100000) return formatearMXN(centavos);
+  if (centavos >= 1000000000) return `$${separarMiles(Math.round(centavos / 100000000))} M`;
+  return `$${separarMiles(Math.round(centavos / 100))}`;
+}
 
 // ---------- Gastos ----------
 

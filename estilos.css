@@ -74,16 +74,33 @@ ul { list-style: none; margin: 0; padding: 0; }
 .total { font-size: 2.25rem; font-weight: 700; line-height: 1.15; margin: .25rem 0 .75rem; }
 
 .barra { height: .5rem; border-radius: 1rem; background: var(--linea); overflow: hidden; }
-.barra > div { height: 100%; background: var(--verde); }
-.barra.alerta > div { background: var(--ambar); }
-.barra.excedido > div { background: var(--rojo); }
+.barra, .barra > * { display: block; }
+.barra > * { height: 100%; background: var(--verde); }
+.barra.alerta > * { background: var(--ambar); }
+.barra.excedido > * { background: var(--rojo); }
 
 .aviso { padding: .75rem; border-radius: .75rem; font-weight: 600; }
 .aviso:empty { display: none; }
 .aviso.alerta { background: var(--alerta-fondo); color: var(--alerta-texto); }
 .aviso.excedido { background: var(--exceso-fondo); color: var(--exceso-texto); }
 
-#categorias li, #bancos li { padding: .5rem 0; }
+#bancos li { padding: .5rem 0; }
+.categoria { display: block; width: 100%; padding: .5rem 0; border: 0; border-radius: .25rem; background: none; color: inherit; font-weight: 400; text-align: left; }
+/* Flecha que indica que se despliega. */
+.categoria .fila > :first-child::before {
+  content: "";
+  display: inline-block;
+  width: .45em;
+  height: .45em;
+  margin: 0 .7em .1em .1em;
+  border: solid var(--verde);
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+.categoria[aria-expanded="true"] .fila > :first-child { font-weight: 600; }
+.categoria[aria-expanded="true"] .fila > :first-child::before { transform: translateY(-.15em) rotate(45deg); }
+.desglose { margin: .25rem 0 1rem; padding-left: .75rem; border-left: 2px solid var(--linea); }
+.desglose p { margin: 0; }
 #bancos .fila { margin: 0; }
 .fila { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: .25rem; }
 .fila > :last-child, .gasto > :last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -170,6 +187,34 @@ dialog {
 }
 dialog::backdrop { background: rgb(0 0 0 / .55); }
 
+/* ---------- Evolución y gastos sin clasificar ---------- */
+.selector { display: flex; gap: .25rem; padding: .25rem; border-radius: 1rem; background: var(--fondo); }
+.selector button { flex: 1; background: none; color: var(--tenue); }
+.selector [aria-pressed="true"] { border-color: var(--verde); background: var(--tarjeta); color: var(--texto); }
+.grafica { height: 200px; margin-top: .75rem; }
+.grafica svg { display: block; }
+.grafica text { fill: var(--tenue); font-size: 12px; font-variant-numeric: tabular-nums; }
+.grafica line { stroke: var(--linea); stroke-width: 1; }
+.grafica .base { stroke: var(--borde); }
+.grafica .limite { stroke: var(--tenue); stroke-width: 1.5; stroke-dasharray: 6 4; pointer-events: none; }
+/* Contorno del color del fondo: el texto se lee aunque cruce una columna. */
+.grafica .sobre { stroke: var(--tarjeta); stroke-width: 4; stroke-linejoin: round; paint-order: stroke; pointer-events: none; }
+.grafica .valor, .grafica .resaltada text { fill: var(--texto); font-weight: 700; }
+.columna { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+.columna path { fill: var(--verde); }
+.columna.atenuada path { opacity: .5; }
+.columna:hover path { opacity: .8; }
+.columna .toque { fill: transparent; }
+.columna:focus-visible .toque { stroke: var(--verde); stroke-width: 2; }
+.lectura { min-height: 1.45em; text-align: center; }
+table { width: 100%; border-collapse: collapse; }
+caption { text-align: left; }
+th, td { padding: .4rem 0; border-bottom: 1px solid var(--linea); font-weight: 400; text-align: left; }
+td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.pendientes { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border: 1px solid var(--ambar); }
+.pendientes p { margin: 0; font-weight: 600; }
+
 /* ---------- Movimientos de estados de cuenta ---------- */
 #cuentas { margin-bottom: .75rem; }
 /* Lo que no cuenta como gasto: borde punteado, monto atenuado y etiqueta escrita. */
@@ -178,7 +223,12 @@ dialog::backdrop { background: rgb(0 0 0 / .55); }
 .etiqueta { display: block; margin: .15rem 0 0; color: var(--tenue); font-size: .85rem; font-weight: 600; }
 .etiqueta:empty { display: none; }
 
-#vista-lista { margin-top: 1rem; border-top: 1px solid var(--linea); }
+.movimientos { margin-top: .75rem; border-top: 1px solid var(--linea); }
+.movimiento.pendiente { border-left: 3px solid var(--ambar); padding-left: .6rem; }
+.movimiento p { margin: .15rem 0; }
+.grupo { padding: .75rem 0 .25rem; color: var(--tenue); font-size: .9rem; font-weight: 600; }
+#vista-pendientes { margin-top: 1rem; }
+.faltan { width: 100%; background: var(--alerta-fondo); color: var(--alerta-texto); text-decoration: underline; }
 .movimiento { padding: .6rem 0; border-bottom: 1px solid var(--linea); }
 .movimiento.no-cuenta { padding-left: .6rem; }
 .movimiento.excluido .nombre { text-decoration: line-through; }
@@ -191,6 +241,7 @@ dialog::backdrop { background: rgb(0 0 0 / .55); }
 .nota-fila { margin: .25rem 0; padding: .5rem .6rem; border-radius: .5rem; background: var(--alerta-fondo); color: var(--alerta-texto); font-size: .9rem; }
 .campos { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-top: .25rem; }
 .campos select { padding: .5rem; }
+.campos.amplios { grid-template-columns: 1fr; } /* cabe "Elige un concepto…" completo */
 summary { min-height: 2.75rem; padding: .7rem 0; font-weight: 600; cursor: pointer; }
 /* Totales y botones siempre a la vista mientras se revisa la lista. */
 .vista-pie {
@@ -204,4 +255,4 @@ summary { min-height: 2.75rem; padding: .7rem 0; font-weight: 600; cursor: point
 .vista-pie .fila { font-size: 1.1rem; margin: .25rem 0; }
 .vista-pie .tenue { margin: .25rem 0; }
 .vista-pie .acciones { margin-top: .5rem; }
-#vista-titulo:focus { outline: none; }
+#vista-titulo:focus, #clasificar-titulo:focus { outline: none; }

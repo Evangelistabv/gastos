@@ -1,5 +1,5 @@
 // Acceso a IndexedDB. Cada escritura se da por buena hasta que termina su transacción.
-import { mismosDatos } from './logica.js';
+import { mismosDatos, porClasificar } from './logica.js';
 
 const NOMBRE = 'gastos-pwa';
 const VERSION = 2;
@@ -56,8 +56,6 @@ async function transaccion(almacenes, modo, accion) {
 
 // ---------- Gastos ----------
 
-export const gastosDelMes = (mes) => transaccion('gastos', 'readonly',
-  (s) => s.index('fecha').getAll(IDBKeyRange.bound(`${mes}-01`, `${mes}-31`)));
 
 export const todosLosGastos = () => transaccion('gastos', 'readonly', (s) => s.getAll());
 
@@ -66,6 +64,25 @@ export const guardarGasto = (gasto, regla) => transaccion(['gastos', 'reglas'], 
   (gastos, reglas) => {
     gastos.put(gasto);
     if (regla) reglas.put(regla);
+  });
+
+/**
+ * Todo o nada. `cambios`: [{ id, categoria }]. Si un gasto se borró o se clasificó
+ * mientras tanto en otra pestaña, se respeta. Devuelve { clasificados }.
+ */
+export const clasificarGastos = (cambios, nuevasReglas) => transaccion(['gastos', 'reglas'], 'readwrite',
+  (gastos, reglas) => {
+    const resultado = { clasificados: 0 };
+    for (const regla of nuevasReglas) reglas.put(regla);
+    for (const { id, categoria } of cambios) {
+      const r = gastos.get(id);
+      r.onsuccess = () => {
+        if (!r.result || !porClasificar(r.result)) return;
+        gastos.put({ ...r.result, categoria });
+        resultado.clasificados++;
+      };
+    }
+    return resultado;
   });
 
 /** De los movimientos importados queda el id, para no revivirlos al reimportar. */

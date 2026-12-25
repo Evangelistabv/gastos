@@ -1,4 +1,5 @@
 // Ayudas de interfaz compartidas. El texto siempre se inserta con textContent.
+import { CONCEPTOS, SIN_CLASIFICAR } from './logica.js';
 
 export const $ = (id) => document.getElementById(id);
 
@@ -17,6 +18,14 @@ export function llenarSelect(select, opciones, valor) {
     return o;
   }));
   if (valor !== undefined) select.value = valor;
+}
+
+/** Conceptos elegibles; si falta concepto queda en "Elige un concepto…" (valor ''). */
+export function llenarConceptos(select, actual) {
+  const valor = actual === SIN_CLASIFICAR ? '' : actual;
+  const propios = valor && !CONCEPTOS.includes(valor) ? [valor] : []; // llegó por CSV
+  llenarSelect(select, [['', 'Elige un concepto…'], ...[...CONCEPTOS, ...propios].map((c) => [c, c])], valor);
+  select.options[0].disabled = true;
 }
 
 /** Bloquea el botón mientras se guarda y muestra cualquier error en `salida`. */
